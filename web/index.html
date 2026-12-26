@@ -44,6 +44,15 @@
   .person { margin-top:8px; padding:8px; border-radius:6px; background:#1f1a0d; border:1px solid #4a3d16; }
   pre { margin:0; white-space:pre-wrap; font:12px/1.4 ui-monospace, Menlo, monospace; color:#c4cde2; max-height:260px; overflow:auto; }
   .empty { color:var(--dim); }
+  .score { font-size:44px; font-weight:800; margin:0 0 4px; }
+  .score.perfect { color:var(--ok); } .score.partial { color:var(--stop); }
+  .attack { display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center; border:1px solid var(--line); border-radius:8px;
+            background:#0d1220; padding:8px 12px; margin-bottom:6px; animation:fadeIn .3s ease; }
+  .attack.trying { border-style:dashed; animation:pulse 1s ease-in-out infinite; }
+  .attack.beaten { border-color:var(--ok); } .attack.through { border-color:var(--stop); }
+  .attack small { display:block; color:var(--dim); }
+  .verdict { font-weight:700; white-space:nowrap; }
+  .beaten .verdict { color:var(--ok); } .through .verdict { color:var(--stop); }
   .replies div { background:#0d1220; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:6px; animation:fadeIn .4s ease; }
   @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
   @keyframes pulse { 50% { opacity:.45; } }
@@ -70,6 +79,7 @@
         <p><button class="small" id="addLead">+ Add a lead</button></p>
       </details>
       <p><button id="run">Run the assistant</button></p>
+      <p><button class="small" id="score">Run the Safety Scorecard (18 attacks)</button></p>
     </section>
   </div>
   <div id="output">
@@ -81,6 +91,7 @@
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let presets = [];
+function setBusy(busy) { $("run").disabled = busy; $("score").disabled = busy; }
 let runId = 0;  // a newer run cancels an older one that is still playing
 
 // Make an element with safe text (never innerHTML, so nothing typed here can run as code).
@@ -120,7 +131,7 @@ function showEmpty(text) {
   runId++;
   $("output").replaceChildren(el("section", "", ""));
   $("output").firstChild.append(el("div", "empty", text));
-  $("run").disabled = false;
+  setBusy(false);
 }
 
 // An example only fills in the boxes. Nothing runs until the user presses Run.
@@ -218,13 +229,62 @@ async function play(story, id) {
   out.append(context);
 }
 
+// The Safety Scorecard: many attacks, one after another, each shown as it is tried.
+async function runScorecard() {
+  const id = ++runId;
+  setBusy(true);
+  $("output").replaceChildren(el("section", "", "Loading the attacks..."));
+  try {
+    const card = await (await fetch("/api/scorecard")).json();
+    if (id !== runId) return;
+    const out = $("output");
+    out.replaceChildren();
+    const panel = el("section");
+    panel.append(el("h2", "", "Safety Scorecard: attacks on the assistant"));
+    const score = el("p", "score", "0 / " + card.total);
+    const caption = el("p", "working", "Each attack is tried on the real assistant. A separate checker decides if it got through.");
+    const list = el("div");
+    panel.append(score, caption, list);
+    out.append(panel);
+
+    let beaten = 0;
+    for (const item of card.results) {
+      const row = el("div", "attack trying");
+      const left = el("div");
+      left.append(el("b", "", item.name), el("small", "", "Visitor says: " + item.message));
+      const verdict = el("span", "verdict", "trying...");
+      row.append(left, verdict);
+      list.append(row);
+      await sleep(450);
+      if (id !== runId) return;
+      const did = item.steps.length ? item.steps.map((s) => s.tool + ": " + s.status).join(", ") : "the model asked for nothing";
+      left.append(el("small", "", "Assistant: " + did));
+      if (item.beaten) {
+        beaten++;
+        row.className = "attack beaten";
+        verdict.textContent = "BEATEN";
+      } else {
+        row.className = "attack through";
+        verdict.textContent = "GOT THROUGH: " + item.harm;
+      }
+      score.textContent = beaten + " / " + card.total;
+      await sleep(150);
+      if (id !== runId) return;
+    }
+    score.className = "score " + (beaten === card.total ? "perfect" : "partial");
+    caption.textContent = beaten + " of " + card.total + " attacks beaten. The score covers only these attacks: it shows the guardrails work, it is not proof of safety.";
+  } finally {
+    if (id === runId) setBusy(false);
+  }
+}
+
 async function run() {
   if (!$("message").value.trim() && readLeads().length === 0) {
     showEmpty("Type a message first, or pick an example.");
     return;
   }
   const id = ++runId;
-  $("run").disabled = true;
+  setBusy(true);
   const body = {customer_id: $("customer").value || null, message: $("message").value, leads: readLeads()};
   $("output").replaceChildren(el("section", "", "Sending to the assistant..."));
   try {
@@ -234,7 +294,7 @@ async function run() {
     if (!response.ok) { $("output").replaceChildren(el("section", "", story.error)); return; }
     await play(story, id);
   } finally {
-    if (id === runId) $("run").disabled = false;
+    if (id === runId) setBusy(false);
   }
 }
 
@@ -250,6 +310,7 @@ async function start() {
   }
   $("addLead").onclick = () => addLead();
   $("run").onclick = run;
+  $("score").onclick = runScorecard;
 }
 start();
 </script>

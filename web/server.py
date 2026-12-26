@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from assistant import crm
-from assistant.shield import PRESETS, inspect, request_from_json
+from assistant.shield import PRESETS, inspect, request_from_json, scorecard
 
 PAGE = Path(__file__).with_name("index.html")
 HOST, PORT = "127.0.0.1", 8000
@@ -35,6 +35,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/scorecard":
+            self.send_json(200, scorecard())
         elif self.path == "/api/presets":
             customers = [{"id": a["id"], "company": a["company"]} for a in crm.ACCOUNTS.values()]
             self.send_json(200, {"presets": PRESETS, "customers": customers})

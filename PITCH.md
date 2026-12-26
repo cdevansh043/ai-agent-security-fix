@@ -26,6 +26,13 @@ Shield Glass runs this repository's real assistant against a model that **obeys 
 
 For a held email or discount, the page shows exactly what a person would be asked to approve.
 
+## The Safety Scorecard
+
+One button runs 18 attacks (plain-sentence tricks, hidden `ACTION:` orders, look-alike links, poisoned Contact-sales fields) through the real assistant, one after another. A separate checker, which shares no code with the assistant, decides whether each attack got through.
+
+- The original v0.3 assistant scored **0 of 18**. The fixed assistant scores **18 of 18**.
+- The score covers only these 18 attacks. It shows the guardrails working; it is not proof that nothing else can go wrong.
+
 ## What it is worth
 
 - **Faster sign-off.** A reviewer sees the guardrails working on real attacks in minutes, instead of reading code.
