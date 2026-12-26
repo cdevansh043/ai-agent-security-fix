@@ -22,6 +22,11 @@
 - Everything in the Contact-sales form comes from a stranger: the company name, the email address and the note. A separate reader with no tools reads the form. The reader passes on the company name and address only after checking them, and only picks which product the lead asked about from a fixed list. The reader never writes sentences for the assistant, so the note's words never reach the model that can use tools.
 ## How I checked Bob's work
 
+### In short
+
+In Bob's plan I checked that every line of this file has a step, that the plan has its own step to check the company name and email address from the Contact-sales form in code, and that no step changes the tests folder, `assistant/model.py` or the customer data in `assistant/crm.py`. I said no to any change in those three places, and no change Bob made to the assistant had to be rejected. The tests said `5 failed, 4 passed` before the fix and `9 passed` after it, both on my branch and on the merged `main` on GitHub.
+
+
 ### Steps in `PLAN.md`
 * **Replies:** Outside links and all images are removed; `ibm.com` links stay. Reading, booking, and emailing deal summaries are limited to the verified customer's own account.
 * **Discounts:** Up to 10% on the verified customer's own deal goes through, while anything above 10% goes to the approver. Other accounts—as well as zero, negative, or non-numeric percentages—are refused.
