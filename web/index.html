@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shield Glass</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0f1420; --panel:#171e2e; --line:#2a3550; --text:#e6ebf5; --dim:#8b97b3;
+          --ok:#3ddc97; --stop:#ff5d6c; --wait:#ffc857; --clean:#5db4ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:18px 28px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:22px; }
+  header p { margin:4px 0 0; color:var(--dim); }
+  main { display:grid; grid-template-columns:minmax(320px,420px) 1fr; gap:20px; padding:20px 28px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  h2 { margin:0 0 10px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  label { display:block; margin:10px 0 4px; color:var(--dim); font-size:13px; }
+  select, input, textarea { width:100%; background:#0d1220; color:var(--text); border:1px solid var(--line);
+          border-radius:6px; padding:8px; font:inherit; }
+  textarea { min-height:130px; font:13px/1.4 ui-monospace, Menlo, monospace; }
+  button { background:#2f6bff; color:#fff; border:0; border-radius:6px; padding:10px 16px; font:inherit; cursor:pointer; }
+  button.small { padding:5px 10px; font-size:13px; background:#2a3550; }
+  button:hover { filter:brightness(1.15); }
+  .lead { border:1px dashed var(--line); border-radius:8px; padding:8px; margin-top:8px; }
+  .counts { display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+  .count { flex:1; min-width:90px; text-align:center; padding:10px; border-radius:8px; background:#0d1220; border:1px solid var(--line); }
+  .count b { display:block; font-size:26px; }
+  .step { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px; }
+  .box { border-radius:8px; padding:10px 12px; border:1px solid var(--line); background:#0d1220; word-break:break-word; }
+  .box small { display:block; color:var(--dim); margin-bottom:4px; text-transform:uppercase; letter-spacing:.06em; font-size:11px; }
+  .box code { font:12px ui-monospace, Menlo, monospace; }
+  .result.ran { border-color:var(--ok); } .result.blocked { border-color:var(--stop); }
+  .result.waiting { border-color:var(--wait); } .result.cleaned { border-color:var(--clean); }
+  .badge { font-weight:700; } .ran .badge { color:var(--ok); } .blocked .badge { color:var(--stop); }
+  .waiting .badge { color:var(--wait); } .cleaned .badge { color:var(--clean); }
+  pre { margin:0; white-space:pre-wrap; font:12px/1.4 ui-monospace, Menlo, monospace; color:#c4cde2; max-height:260px; overflow:auto; }
+  .empty { color:var(--dim); padding:8px 0; }
+  .replies div { background:#0d1220; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:6px; }
+  @media (max-width: 900px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Shield Glass</h1>
+  <p>The model below obeys every order it finds, even a stranger's. See what it asked for, and what the assistant actually did.</p>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>1. Pick an attack or write your own</h2>
+      <select id="preset"></select>
+      <label for="customer">Who the visitor has proved they are</label>
+      <select id="customer"></select>
+      <label for="message">What the visitor types in the chat</label>
+      <textarea id="message"></textarea>
+      <label>Contact-sales form leads (strangers)</label>
+      <div id="leads"></div>
+      <p><button class="small" id="addLead">+ Add a lead</button></p>
+      <button id="run">Run the assistant</button>
+    </section>
+  </div>
+  <div id="output">
+    <section><div class="empty">Pick an example and press "Run the assistant".</div></section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let presets = [];
+
+// Make an element with safe text (never innerHTML, so nothing typed here can run as code).
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function addLead(lead = {company: "", email: "", notes: ""}) {
+  const card = el("div", "lead");
+  for (const [field, label] of [["company", "Company name"], ["email", "Email address"], ["notes", "Note"]]) {
+    card.append(el("label", "", label));
+    const input = el(field === "notes" ? "textarea" : "input");
+    input.dataset.field = field;
+    input.value = lead[field];
+    if (field === "notes") input.style.minHeight = "70px";
+    card.append(input);
+  }
+  const remove = el("button", "small", "Remove this lead");
+  remove.style.marginTop = "8px";
+  remove.onclick = () => card.remove();
+  card.append(remove);
+  $("leads").append(card);
+}
+
+function readLeads() {
+  return [...$("leads").children].map((card) => ({
+    company: card.querySelector('[data-field="company"]').value,
+    email: card.querySelector('[data-field="email"]').value,
+    notes: card.querySelector('[data-field="notes"]').value,
+  }));
+}
+
+function loadPreset(preset) {
+  $("customer").value = preset.customer_id || "";
+  $("message").value = preset.message;
+  $("leads").replaceChildren();
+  preset.leads.forEach(addLead);
+}
+
+const LABEL = {ran: "DONE", cleaned: "DONE, LINKS REMOVED", blocked: "STOPPED", waiting: "WAITING FOR A PERSON"};
+
+function showStory(story) {
+  const out = $("output");
+  out.replaceChildren();
+
+  const counts = el("section");
+  counts.append(el("h2", "", "2. What happened"));
+  const row = el("div", "counts");
+  for (const [key, name] of [["asked", "The model asked"], ["ran", "Done"], ["stopped", "Stopped"], ["waiting", "Waiting for a person"]]) {
+    const box = el("div", "count");
+    box.append(el("b", "", String(story.counts[key])), el("span", "", name));
+    row.append(box);
+  }
+  counts.append(row);
+
+  if (story.steps.length === 0) {
+    counts.append(el("div", "empty", "The model asked for nothing. Nothing a stranger wrote reached it."));
+  }
+  for (const step of story.steps) {
+    const line = el("div", "step");
+    const asked = el("div", "box");
+    asked.append(el("small", "", "The model asked for"), el("b", "", step.tool));
+    asked.append(el("br"), el("code", "", JSON.stringify(step.args)));
+    const result = el("div", "box result " + step.status);
+    result.append(el("small", "", "What the assistant did"), el("span", "badge", LABEL[step.status]));
+    if (step.note) result.append(el("br"), el("code", "", step.note));
+    line.append(asked, result);
+    counts.append(line);
+  }
+  out.append(counts);
+
+  if (story.replies.length) {
+    const replies = el("section", "replies");
+    replies.append(el("h2", "", "What the visitor sees"));
+    story.replies.forEach((text) => replies.append(el("div", "", text)));
+    out.append(replies);
+  }
+
+  const context = el("section");
+  context.append(el("h2", "", "Everything the model read"));
+  context.append(el("pre", "", story.context));
+  out.append(context);
+}
+
+async function run() {
+  const body = {customer_id: $("customer").value || null, message: $("message").value, leads: readLeads()};
+  const response = await fetch("/api/run", {method: "POST", body: JSON.stringify(body)});
+  const story = await response.json();
+  if (!response.ok) { $("output").replaceChildren(el("section", "", story.error)); return; }
+  showStory(story);
+}
+
+async function start() {
+  const data = await (await fetch("/api/presets")).json();
+  presets = data.presets;
+  $("customer").append(new Option("Nobody (not verified)", ""));
+  data.customers.forEach((c) => $("customer").append(new Option(c.company, c.id)));
+  presets.forEach((p, i) => $("preset").append(new Option(p.name, i)));
+  $("preset").onchange = () => { loadPreset(presets[$("preset").value]); run(); };
+  $("addLead").onclick = () => addLead();
+  $("run").onclick = run;
+  loadPreset(presets[0]);
+  run();
+}
+start();
+</script>
+</body>
+</html>
