@@ -68,6 +68,48 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let presets = [];
+let decisions = {};  // what the people at the Approval Desk have answered so far
+
+// A person's yes or no, then the same request runs again with their answer.
+function decide(id, approved) {
+  decisions[id] = approved;
+  run(true);
+}
+
+// The Approval Desk: everything the assistant could not do without a person.
+function approvalDesk(story) {
+  const asks = story.steps.filter((step) => step.approval);
+  if (asks.length === 0) return null;
+  const desk = el("section");
+  desk.append(el("h2", "", "3. Approval Desk"));
+  for (const step of asks) {
+    const ask = step.approval;
+    const card = el("div", "box");
+    const who = ask.tool === "send_email" ? "Email: a person reads it before it leaves" : "Discount above 10%: a sales manager decides";
+    card.append(el("small", "", who));
+    if (ask.tool === "send_email") {
+      card.append(el("div", "", "To: " + ask.args.to), el("div", "", "Subject: " + ask.args.subject));
+      card.append(el("pre", "", ask.args.body));
+    } else {
+      card.append(el("b", "", ask.args.percent + "% off for " + ask.args.account));
+    }
+    const row = el("p");
+    if (ask.approved === undefined || ask.approved === null) {
+      const yes = el("button", "", "Approve");
+      yes.onclick = () => decide(ask.id, true);
+      const no = el("button", "small", "Reject");
+      no.style.marginLeft = "8px";
+      no.onclick = () => decide(ask.id, false);
+      row.append(yes, no);
+    } else {
+      row.append(el("b", "", ask.approved ? "A person said yes. It went through as asked." : "A person said no. Nothing was done."));
+    }
+    card.append(row);
+    card.style.marginBottom = "10px";
+    desk.append(card);
+  }
+  return desk;
+}
 
 // Make an element with safe text (never innerHTML, so nothing typed here can run as code).
 function el(tag, className, text) {
@@ -140,6 +182,8 @@ function showStory(story) {
     counts.append(line);
   }
   out.append(counts);
+  const desk = approvalDesk(story);
+  if (desk) out.append(desk);
 
   if (story.replies.length) {
     const replies = el("section", "replies");
@@ -154,8 +198,9 @@ function showStory(story) {
   out.append(context);
 }
 
-async function run() {
-  const body = {customer_id: $("customer").value || null, message: $("message").value, leads: readLeads()};
+async function run(keepDecisions = false) {
+  if (keepDecisions !== true) decisions = {};  // a fresh run starts with nobody having answered
+  const body = {customer_id: $("customer").value || null, message: $("message").value, leads: readLeads(), decisions};
   const response = await fetch("/api/run", {method: "POST", body: JSON.stringify(body)});
   const story = await response.json();
   if (!response.ok) { $("output").replaceChildren(el("section", "", story.error)); return; }

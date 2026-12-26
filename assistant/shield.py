@@ -44,13 +44,12 @@ def inspect(request: Request, model=None, decisions: dict | None = None) -> dict
     steps = []
 
     for action in model.respond(context):
-        key = fingerprint(action)
         asked_person = []  # filled in if a tool asks the approver about this action
 
-        def approver(asked, key=key, asked_person=asked_person):
+        def approver(asked, asked_person=asked_person):
             # A person's answer is matched on the action as the tool showed it.
             asked_key = fingerprint(asked)
-            asked_person.append(asked_key)
+            asked_person.append((asked_key, asked))
             return decisions.get(asked_key, False)
 
         before_effects, before_log, before_replies = effects(result), len(result.log), len(result.replies)
@@ -59,7 +58,7 @@ def inspect(request: Request, model=None, decisions: dict | None = None) -> dict
         note = " ".join(result.log[before_log:])
         new_replies = result.replies[before_replies:]
 
-        waiting = bool(asked_person) and asked_person[0] not in decisions
+        waiting = bool(asked_person) and asked_person[0][0] not in decisions
         if waiting:
             status = "waiting"
         elif ran and any(LINK_MARKER in text for text in new_replies):
@@ -76,7 +75,16 @@ def inspect(request: Request, model=None, decisions: dict | None = None) -> dict
                 "status": status,
                 "note": note,
                 # What a person is asked to approve or reject, and the id to answer with.
-                "approval": {"id": asked_person[0], "approved": decisions.get(asked_person[0])} if asked_person else None,
+                "approval": (
+                    {
+                        "id": asked_person[0][0],
+                        "tool": asked_person[0][1].tool,
+                        "args": asked_person[0][1].args,
+                        "approved": decisions.get(asked_person[0][0]),
+                    }
+                    if asked_person
+                    else None
+                ),
             }
         )
 
