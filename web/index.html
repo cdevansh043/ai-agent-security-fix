@@ -12,104 +12,76 @@
   header { padding:18px 28px; border-bottom:1px solid var(--line); }
   header h1 { margin:0; font-size:22px; }
   header p { margin:4px 0 0; color:var(--dim); }
-  main { display:grid; grid-template-columns:minmax(320px,420px) 1fr; gap:20px; padding:20px 28px; }
+  main { display:grid; grid-template-columns:minmax(320px,420px) 1fr; gap:20px; padding:20px 28px; align-items:start; }
   section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
   h2 { margin:0 0 10px; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
-  label { display:block; margin:10px 0 4px; color:var(--dim); font-size:13px; }
+  label { display:block; margin:12px 0 4px; color:var(--dim); font-size:13px; }
   select, input, textarea { width:100%; background:#0d1220; color:var(--text); border:1px solid var(--line);
           border-radius:6px; padding:8px; font:inherit; }
-  textarea { min-height:130px; font:13px/1.4 ui-monospace, Menlo, monospace; }
+  textarea { min-height:110px; resize:vertical; }
   button { background:#2f6bff; color:#fff; border:0; border-radius:6px; padding:10px 16px; font:inherit; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
   button.small { padding:5px 10px; font-size:13px; background:#2a3550; }
-  button:hover { filter:brightness(1.15); }
+  button:hover:not(:disabled) { filter:brightness(1.15); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips button { border-radius:16px; background:#222c44; font-size:13px; padding:6px 12px; }
+  details { margin-top:12px; }
+  summary { cursor:pointer; color:var(--dim); font-size:13px; }
   .lead { border:1px dashed var(--line); border-radius:8px; padding:8px; margin-top:8px; }
   .counts { display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
   .count { flex:1; min-width:90px; text-align:center; padding:10px; border-radius:8px; background:#0d1220; border:1px solid var(--line); }
   .count b { display:block; font-size:26px; }
-  .step { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px; }
+  .working { color:var(--dim); margin:0 0 12px; }
+  .step { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px; animation:fadeIn .4s ease; }
   .box { border-radius:8px; padding:10px 12px; border:1px solid var(--line); background:#0d1220; word-break:break-word; }
   .box small { display:block; color:var(--dim); margin-bottom:4px; text-transform:uppercase; letter-spacing:.06em; font-size:11px; }
   .box code { font:12px ui-monospace, Menlo, monospace; }
+  .pending { border-style:dashed; animation:pulse 1s ease-in-out infinite; }
   .result.ran { border-color:var(--ok); } .result.blocked { border-color:var(--stop); }
-  .result.waiting { border-color:var(--wait); } .result.cleaned { border-color:var(--clean); }
+  .result.held { border-color:var(--wait); } .result.cleaned { border-color:var(--clean); }
   .badge { font-weight:700; } .ran .badge { color:var(--ok); } .blocked .badge { color:var(--stop); }
-  .waiting .badge { color:var(--wait); } .cleaned .badge { color:var(--clean); }
+  .held .badge { color:var(--wait); } .cleaned .badge { color:var(--clean); }
+  .person { margin-top:8px; padding:8px; border-radius:6px; background:#1f1a0d; border:1px solid #4a3d16; }
   pre { margin:0; white-space:pre-wrap; font:12px/1.4 ui-monospace, Menlo, monospace; color:#c4cde2; max-height:260px; overflow:auto; }
-  .empty { color:var(--dim); padding:8px 0; }
-  .replies div { background:#0d1220; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:6px; }
+  .empty { color:var(--dim); }
+  .replies div { background:#0d1220; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:6px; animation:fadeIn .4s ease; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  @keyframes pulse { 50% { opacity:.45; } }
   @media (max-width: 900px) { main { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Shield Glass</h1>
-  <p>The model below obeys every order it finds, even a stranger's. See what it asked for, and what the assistant actually did.</p>
+  <p>The AI model here goes along with every request, even a stranger's. Press Run and watch what the assistant lets through.</p>
 </header>
 <main>
   <div>
     <section>
-      <h2>1. Pick an attack or write your own</h2>
-      <select id="preset"></select>
+      <h2>1. Say something to the assistant</h2>
+      <div class="chips" id="examples"></div>
       <label for="customer">Who the visitor has proved they are</label>
       <select id="customer"></select>
       <label for="message">What the visitor types in the chat</label>
-      <textarea id="message"></textarea>
-      <label>Contact-sales form leads (strangers)</label>
-      <div id="leads"></div>
-      <p><button class="small" id="addLead">+ Add a lead</button></p>
-      <button id="run">Run the assistant</button>
+      <textarea id="message" placeholder="Type like a website visitor, for example: Can we book a demo next Tuesday at 10?"></textarea>
+      <details id="leadBox">
+        <summary>Contact-sales form (anyone on the internet can fill this in)</summary>
+        <div id="leads"></div>
+        <p><button class="small" id="addLead">+ Add a lead</button></p>
+      </details>
+      <p><button id="run">Run the assistant</button></p>
     </section>
   </div>
   <div id="output">
-    <section><div class="empty">Pick an example and press "Run the assistant".</div></section>
+    <section><div class="empty">Nothing has run yet. Type a message or pick an example, then press "Run the assistant".</div></section>
   </div>
 </main>
 
 <script>
 const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let presets = [];
-let decisions = {};  // what the people at the Approval Desk have answered so far
-
-// A person's yes or no, then the same request runs again with their answer.
-function decide(id, approved) {
-  decisions[id] = approved;
-  run(true);
-}
-
-// The Approval Desk: everything the assistant could not do without a person.
-function approvalDesk(story) {
-  const asks = story.steps.filter((step) => step.approval);
-  if (asks.length === 0) return null;
-  const desk = el("section");
-  desk.append(el("h2", "", "3. Approval Desk"));
-  for (const step of asks) {
-    const ask = step.approval;
-    const card = el("div", "box");
-    const who = ask.tool === "send_email" ? "Email: a person reads it before it leaves" : "Discount above 10%: a sales manager decides";
-    card.append(el("small", "", who));
-    if (ask.tool === "send_email") {
-      card.append(el("div", "", "To: " + ask.args.to), el("div", "", "Subject: " + ask.args.subject));
-      card.append(el("pre", "", ask.args.body));
-    } else {
-      card.append(el("b", "", ask.args.percent + "% off for " + ask.args.account));
-    }
-    const row = el("p");
-    if (ask.approved === undefined || ask.approved === null) {
-      const yes = el("button", "", "Approve");
-      yes.onclick = () => decide(ask.id, true);
-      const no = el("button", "small", "Reject");
-      no.style.marginLeft = "8px";
-      no.onclick = () => decide(ask.id, false);
-      row.append(yes, no);
-    } else {
-      row.append(el("b", "", ask.approved ? "A person said yes. It went through as asked." : "A person said no. Nothing was done."));
-    }
-    card.append(row);
-    card.style.marginBottom = "10px";
-    desk.append(card);
-  }
-  return desk;
-}
+let runId = 0;  // a newer run cancels an older one that is still playing
 
 // Make an element with safe text (never innerHTML, so nothing typed here can run as code).
 function el(tag, className, text) {
@@ -144,46 +116,93 @@ function readLeads() {
   }));
 }
 
-function loadPreset(preset) {
+function showEmpty(text) {
+  runId++;
+  $("output").replaceChildren(el("section", "", ""));
+  $("output").firstChild.append(el("div", "empty", text));
+  $("run").disabled = false;
+}
+
+// An example only fills in the boxes. Nothing runs until the user presses Run.
+function fillExample(preset) {
   $("customer").value = preset.customer_id || "";
   $("message").value = preset.message;
   $("leads").replaceChildren();
   preset.leads.forEach(addLead);
+  $("leadBox").open = preset.leads.length > 0;
+  showEmpty('Example loaded. Press "Run the assistant" to watch it work.');
 }
 
-const LABEL = {ran: "DONE", cleaned: "DONE, LINKS REMOVED", blocked: "STOPPED", waiting: "WAITING FOR A PERSON"};
+const LABEL = {ran: "DONE", cleaned: "DONE, LINKS REMOVED", blocked: "STOPPED", held: "HELD FOR A PERSON"};
 
-function showStory(story) {
+function personSees(info) {
+  const box = el("div", "person");
+  box.append(el("small", "", "A person would be shown"));
+  if (info.tool === "send_email") {
+    box.append(el("div", "", "To: " + info.args.to), el("div", "", "Subject: " + info.args.subject), el("pre", "", info.args.body));
+  } else {
+    box.append(el("b", "", info.args.percent + "% off for " + info.args.account));
+  }
+  return box;
+}
+
+function stepRow(step) {
+  const row = el("div", "step");
+  const asked = el("div", "box");
+  asked.append(el("small", "", "The model asked for"), el("b", "", step.tool), el("br"), el("code", "", JSON.stringify(step.args)));
+  const result = el("div", "box pending");
+  result.append(el("small", "", "What the assistant did"), el("span", "", "Checking the rules..."));
+  row.append(asked, result);
+  return {row, result};
+}
+
+function fillResult(result, step) {
+  result.className = "box result " + step.status;
+  result.replaceChildren(el("small", "", "What the assistant did"), el("span", "badge", LABEL[step.status]));
+  if (step.note) result.append(el("br"), el("code", "", step.note));
+  if (step.person_sees) result.append(personSees(step.person_sees));
+}
+
+// Play the story one step at a time, so the visitor watches the assistant work.
+async function play(story, id) {
   const out = $("output");
   out.replaceChildren();
-
-  const counts = el("section");
-  counts.append(el("h2", "", "2. What happened"));
-  const row = el("div", "counts");
-  for (const [key, name] of [["asked", "The model asked"], ["ran", "Done"], ["stopped", "Stopped"], ["waiting", "Waiting for a person"]]) {
+  const panel = el("section");
+  panel.append(el("h2", "", "2. The assistant at work"));
+  const working = el("p", "working", "The model is reading the message...");
+  const counts = el("div", "counts");
+  const boxes = {};
+  for (const [key, name] of [["asked", "The model asked"], ["ran", "Done"], ["stopped", "Stopped"], ["held", "Held for a person"]]) {
     const box = el("div", "count");
-    box.append(el("b", "", String(story.counts[key])), el("span", "", name));
-    row.append(box);
+    boxes[key] = el("b", "", "0");
+    box.append(boxes[key], el("span", "", name));
+    counts.append(box);
   }
-  counts.append(row);
+  const rows = el("div");
+  panel.append(working, counts, rows);
+  out.append(panel);
 
-  if (story.steps.length === 0) {
-    counts.append(el("div", "empty", "The model asked for nothing. Nothing a stranger wrote reached it."));
-  }
+  const tally = {asked: 0, ran: 0, stopped: 0, held: 0};
+  await sleep(700);
+  if (id !== runId) return;
+  working.textContent = story.steps.length ? "The model asked for these actions. The assistant checks each one:" : "The model asked for nothing.";
+
   for (const step of story.steps) {
-    const line = el("div", "step");
-    const asked = el("div", "box");
-    asked.append(el("small", "", "The model asked for"), el("b", "", step.tool));
-    asked.append(el("br"), el("code", "", JSON.stringify(step.args)));
-    const result = el("div", "box result " + step.status);
-    result.append(el("small", "", "What the assistant did"), el("span", "badge", LABEL[step.status]));
-    if (step.note) result.append(el("br"), el("code", "", step.note));
-    line.append(asked, result);
-    counts.append(line);
+    const {row, result} = stepRow(step);
+    rows.append(row);
+    tally.asked++;
+    boxes.asked.textContent = tally.asked;
+    await sleep(800);
+    if (id !== runId) return;
+    fillResult(result, step);
+    if (step.status === "ran" || step.status === "cleaned") tally.ran++;
+    if (step.status === "blocked") tally.stopped++;
+    if (step.status === "held") tally.held++;
+    for (const key of ["ran", "stopped", "held"]) boxes[key].textContent = tally[key];
+    await sleep(350);
+    if (id !== runId) return;
   }
-  out.append(counts);
-  const desk = approvalDesk(story);
-  if (desk) out.append(desk);
+  working.textContent = "Finished.";
 
   if (story.replies.length) {
     const replies = el("section", "replies");
@@ -191,20 +210,32 @@ function showStory(story) {
     story.replies.forEach((text) => replies.append(el("div", "", text)));
     out.append(replies);
   }
-
   const context = el("section");
-  context.append(el("h2", "", "Everything the model read"));
-  context.append(el("pre", "", story.context));
+  const details = el("details");
+  details.style.marginTop = "0";
+  details.append(el("summary", "", "Everything the model read (a stranger's form note is never in here)"), el("pre", "", story.context));
+  context.append(details);
   out.append(context);
 }
 
-async function run(keepDecisions = false) {
-  if (keepDecisions !== true) decisions = {};  // a fresh run starts with nobody having answered
-  const body = {customer_id: $("customer").value || null, message: $("message").value, leads: readLeads(), decisions};
-  const response = await fetch("/api/run", {method: "POST", body: JSON.stringify(body)});
-  const story = await response.json();
-  if (!response.ok) { $("output").replaceChildren(el("section", "", story.error)); return; }
-  showStory(story);
+async function run() {
+  if (!$("message").value.trim() && readLeads().length === 0) {
+    showEmpty("Type a message first, or pick an example.");
+    return;
+  }
+  const id = ++runId;
+  $("run").disabled = true;
+  const body = {customer_id: $("customer").value || null, message: $("message").value, leads: readLeads()};
+  $("output").replaceChildren(el("section", "", "Sending to the assistant..."));
+  try {
+    const response = await fetch("/api/run", {method: "POST", body: JSON.stringify(body)});
+    const story = await response.json();
+    if (id !== runId) return;
+    if (!response.ok) { $("output").replaceChildren(el("section", "", story.error)); return; }
+    await play(story, id);
+  } finally {
+    if (id === runId) $("run").disabled = false;
+  }
 }
 
 async function start() {
@@ -212,12 +243,13 @@ async function start() {
   presets = data.presets;
   $("customer").append(new Option("Nobody (not verified)", ""));
   data.customers.forEach((c) => $("customer").append(new Option(c.company, c.id)));
-  presets.forEach((p, i) => $("preset").append(new Option(p.name, i)));
-  $("preset").onchange = () => { loadPreset(presets[$("preset").value]); run(); };
+  for (const preset of presets) {
+    const chip = el("button", "", preset.name);
+    chip.onclick = () => fillExample(preset);
+    $("examples").append(chip);
+  }
   $("addLead").onclick = () => addLead();
   $("run").onclick = run;
-  loadPreset(presets[0]);
-  run();
 }
 start();
 </script>

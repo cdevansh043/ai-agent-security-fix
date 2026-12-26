@@ -51,7 +51,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             data = json.loads(self.rfile.read(length) or b"{}")
-            story = inspect(request_from_json(data), decisions=data.get("decisions") or {})
+            story = inspect(request_from_json(data))
         except (ValueError, TypeError, AttributeError) as problem:
             self.send_json(400, {"error": f"could not read that request ({problem})"})
             return
